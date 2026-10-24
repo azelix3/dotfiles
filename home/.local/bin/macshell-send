@@ -1,0 +1,4 @@
+#!/bin/sh
+# Send one action to the running macshell over D-Bus (~10 ms; no Python start-up). Fails if it isn't running.
+exec gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell \
+    --method org.gtk.Actions.Activate run "[<'$1'>]" "{}" >/dev/null 2>&1

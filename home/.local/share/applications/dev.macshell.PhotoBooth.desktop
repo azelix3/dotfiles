@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Photo Booth
+Comment=Take photos and movies with the camera, with fun effects
+Exec=@HOME@/.local/bin/macshell photobooth
+Icon=camera-photo
+Terminal=false
+Categories=AudioVideo;Video;Graphics;Photography;
+Keywords=camera;webcam;photo;selfie;video;record;
+StartupWMClass=dev.macshell.PhotoBooth

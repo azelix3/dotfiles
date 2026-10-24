@@ -1,0 +1,158 @@
+/* macOS Tahoe menu bar: fully transparent over the wallpaper, white text with a soft shadow. */
+* {
+    font-family: "Inter", "SF Pro Text", "FontAwesome", sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    min-height: 0;
+    border: none;
+    border-radius: 0;
+}
+
+window#waybar {
+    background-color: rgba(0, 0, 0, 0.10);
+    background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0));
+    color: #ffffff;
+}
+
+window#waybar > box {
+    margin: 0 6px;
+}
+
+#custom-apple,
+#custom-appname,
+#workspaces,
+#mode,
+#tray,
+#battery,
+#custom-battery,
+#network,
+#pulseaudio,
+#custom-spotlight,
+#custom-control,
+#clock {
+    padding: 0 9px;
+    margin: 3px 1px;
+    border-radius: 8px;
+    color: #ffffff;
+    background: transparent;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+#custom-apple:hover,
+#custom-appname:hover,
+#battery:hover,
+#custom-battery:hover,
+#network:hover,
+#pulseaudio:hover,
+#custom-spotlight:hover,
+#custom-control:hover,
+#clock:hover {
+    background-color: rgba(255, 255, 255, 0.20);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+#custom-apple {
+    min-width: 18px;
+    padding: 0 10px;
+    background-image: url("@HOME@/.config/macshell/apple.svg");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 16px 16px;
+}
+
+#custom-appname {
+    font-weight: 700;
+    padding-right: 12px;
+}
+
+#workspaces {
+    padding: 0 2px;
+}
+
+#workspaces button {
+    padding: 0 7px;
+    margin: 2px 1px;
+    min-width: 14px;
+    border-radius: 7px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.55);
+    box-shadow: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+#workspaces button.focused {
+    background-color: rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+#workspaces button.urgent {
+    background-color: #ff453a;
+    color: #ffffff;
+}
+
+#workspaces button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: none;
+}
+
+#mode {
+    background-color: rgba(10, 132, 255, 0.8);
+}
+
+#custom-spotlight,
+#custom-control,
+#network,
+#pulseaudio {
+    font-size: 14px;
+    min-width: 16px;
+}
+
+#battery.warning:not(.charging),
+#custom-battery.warning {
+    color: #ffd60a;
+}
+
+#battery.critical:not(.charging),
+#custom-battery.critical {
+    color: #ff453a;
+}
+
+#network.disconnected {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+#clock {
+    font-weight: 500;
+    padding-right: 12px;
+}
+
+tooltip {
+    background-color: rgba(45, 45, 50, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+}
+
+tooltip label {
+    color: #ffffff;
+    text-shadow: none;
+}
+
+/* Ask Claude pill: darker capsule next to the battery */
+#custom-claude {
+    background-color: rgba(0, 0, 0, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 99px;
+    padding: 0 12px;
+    margin: 4px 6px;
+    color: #f2e6dc;
+    font-weight: 600;
+    text-shadow: none;
+}
+#custom-claude:hover { background-color: rgba(0, 0, 0, 0.55); }
+#custom-claude.working { color: #ffb38a; }
+#custom-claude.waiting { background-color: rgba(255, 159, 10, 0.85); color: #1d1d1f; }
+#custom-claude.done { color: #8ff0a4; }
+#custom-claude.error { color: #ff8a80; }
+
+#pulseaudio.muted { color: rgba(255, 255, 255, 0.45); }

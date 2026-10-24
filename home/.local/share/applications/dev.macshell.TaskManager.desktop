@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Comment=Running processes and CPU, memory, disk, network and GPU performance
+Exec=@HOME@/.local/bin/macshell taskmanager
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=processes;activity;monitor;cpu;memory;ram;kill;performance;
+StartupWMClass=dev.macshell.TaskManager

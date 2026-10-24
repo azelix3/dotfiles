@@ -1,0 +1,14 @@
+#!/bin/sh
+# Mute or unmute every microphone together: macshell-micmute [toggle|1|0]
+# The ThinkPad's mic-mute LED only follows the built-in mic, so muting just the default source
+# (a Bluetooth headset, say) would leave the LED dark while the mic in use is muted.
+state=${1:-toggle}
+if [ "$state" = toggle ]; then
+    case $(pactl get-source-mute @DEFAULT_SOURCE@) in
+        *yes*) state=0 ;;
+        *) state=1 ;;
+    esac
+fi
+pactl list short sources | awk '$2 !~ /\.monitor$/ {print $2}' | while read -r src; do
+    pactl set-source-mute "$src" "$state"
+done

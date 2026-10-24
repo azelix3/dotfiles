@@ -1,0 +1,106 @@
+// -*- mode: jsonc -*-
+// macOS menu bar: Apple menu + focused app on the left, status icons + clock on the right.
+// Popups (Apple menu, Spotlight, Control Center) are provided by macshell (~/.config/macshell).
+{
+    "layer": "top",
+    "position": "top",
+    "height": 30,
+    "spacing": 0,
+
+    "modules-left": [
+        "custom/apple",
+        "custom/appname",
+        "sway/workspaces",
+        "sway/mode"
+    ],
+    "modules-center": [],
+    "modules-right": [
+        "tray",
+        "custom/claude",
+        "custom/battery",
+        "network",
+        "pulseaudio",
+        "custom/spotlight",
+        "custom/control",
+        "clock"
+    ],
+
+    "custom/apple": {
+        "format": " ",
+        "tooltip": false,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'apple'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell apple"
+    },
+
+    "custom/appname": {
+        "exec": "~/.local/bin/macshell appname",
+        "format": "{}",
+        "tooltip": false
+    },
+
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true,
+        "format": "{index}"
+    },
+
+    "custom/claude": {
+        "exec": "cat ~/.cache/macshell/claude.json 2>/dev/null || echo '{\"text\": \"✦  Ask Claude\", \"class\": \"idle\"}'",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 8,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'claude'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell claude"
+    },
+
+    "custom/spotlight": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'spotlight'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell spotlight"
+    },
+
+    "custom/control": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'control'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell control"
+    },
+
+    "clock": {
+        "format": "{:%a %b %e  %H:%M}",
+        "tooltip": false,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'notifications'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell notifications"
+    },
+
+    "custom/battery": {
+        "exec": "~/.local/bin/macshell-battery",
+        "return-type": "json",
+        "interval": 5,
+        "tooltip": false,
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'battery'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell battery"
+    },
+
+    "network": {
+        "format-wifi": "",
+        "format-ethernet": "",
+        "format-disconnected": "",
+        "tooltip-format-wifi": "{essid} ({signalStrength}%)",
+        "tooltip-format-ethernet": "{ifname}: {ipaddr}",
+        "tooltip-format-disconnected": "Not Connected",
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'network'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell network"
+    },
+
+    "pulseaudio": {
+        "format": "{icon}",
+        "format-muted": "",
+        "format-icons": { "default": ["", ""] },
+        "on-scroll-up": "wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+; ~/.local/bin/macshell osd volume",
+        "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-; ~/.local/bin/macshell osd volume",
+        "smooth-scrolling-threshold": 1,
+        "tooltip-format": "Sound: {volume}%",
+        "on-click": "gdbus call --session --dest dev.macshell.Shell --object-path /dev/macshell/Shell --method org.gtk.Actions.Activate run \"[<'mixer'>]\" \"{}\" >/dev/null 2>&1 || ~/.local/bin/macshell mixer",
+        "on-click-right": "pavucontrol"
+    },
+
+    "tray": {
+        "icon-size": 16,
+        "spacing": 10
+    }
+}

@@ -1,0 +1,211 @@
+/* macOS Notification Center, "Liquid Glass" approximation (no compositor blur). */
+* {
+    font-family: "Inter", "SF Pro Text", sans-serif;
+    font-size: 13px;
+    color: #ffffff;
+}
+
+.control-center {
+    background-color: rgba(26, 26, 31, 0.96);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0) 30%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(255, 255, 255, 0.24);
+    border-radius: 24px;
+    padding: 8px 4px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.control-center .widget-title {
+    margin: 4px 10px 6px 10px;
+}
+
+.control-center .widget-title > label {
+    font-size: 15px;
+    font-weight: 700;
+    
+}
+
+.control-center .widget-title > button {
+    background-color: rgba(48, 48, 55, 0.98);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 99px;
+    padding: 2px 12px;
+    box-shadow: none;
+    font-size: 12px;
+}
+
+.control-center .widget-title > button:hover {
+    background-color: rgba(70, 70, 78, 0.7);
+}
+
+.control-center .widget-dnd {
+    margin: 8px 10px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    background-color: rgba(48, 48, 55, 0.98);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    font-weight: 600;
+}
+
+.control-center .widget-dnd > switch {
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.18);
+    border: none;
+}
+
+.control-center .widget-dnd > switch:checked {
+    background-color: #0a84ff;
+}
+
+.control-center .widget-dnd > switch slider {
+    background-color: #ffffff;
+    border-radius: 99px;
+    border: none;
+}
+
+.widget-mpris {
+    margin: 6px 10px;
+}
+
+.widget-mpris-player {
+    padding: 12px;
+    border-radius: 22px;
+    background-color: rgba(48, 48, 55, 0.98);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03));
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.widget-mpris-title { font-weight: 700; }
+.widget-mpris-subtitle { color: rgba(255, 255, 255, 0.65); }
+
+.widget-mpris button {
+    background: none;
+    border: none;
+    box-shadow: none;
+    border-radius: 99px;
+}
+
+.widget-mpris button:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+.control-center-list {
+    background: transparent;
+}
+
+.control-center-list-placeholder {
+    opacity: 0.6;
+}
+
+.notification-row {
+    outline: none;
+    background: transparent;
+    margin: 4px 6px;
+}
+
+.notification-row:focus,
+.notification-row:hover {
+    background: transparent;
+}
+
+.notification-row .notification-background,
+.floating-notifications .notification-background {
+    background-color: rgba(48, 48, 55, 0.98);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.05));
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-top-color: rgba(255, 255, 255, 0.4);
+    border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 8px 24px rgba(0, 0, 0, 0.3);
+    padding: 2px;
+    margin: 4px;
+}
+
+.notification-background .notification {
+    padding: 8px 10px;
+    border-radius: 22px;
+    background: transparent;
+}
+
+.notification-background:hover .notification {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.notification-row .close-button,
+.floating-notifications .close-button {
+    background-color: rgba(70, 70, 78, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 99px;
+    min-width: 20px;
+    min-height: 20px;
+    padding: 0;
+    margin: 4px;
+    box-shadow: none;
+}
+
+.notification-content .summary {
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.notification-content .time {
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 11.5px;
+    margin-right: 22px;
+}
+
+.notification-content .body {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.notification-content .image,
+.notification-content .app-icon {
+    border-radius: 10px;
+}
+
+.notification-action {
+    background-color: rgba(255, 255, 255, 0.10);
+    border: none;
+    border-radius: 12px;
+    margin: 4px;
+    box-shadow: none;
+}
+
+.notification-action:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.notification-group-headers {
+    font-weight: 700;
+}
+
+.notification-group-icon {
+    color: #ffffff;
+}
+
+.notification-group-collapse-button,
+.notification-group-close-all-button {
+    background-color: rgba(70, 70, 78, 0.9);
+    border: none;
+    border-radius: 99px;
+    box-shadow: none;
+}
+
+/* Strip swaync's default card/window backgrounds so only the glass card shows */
+.floating-notifications,
+.floating-notifications.background,
+.floating-notifications .notification-row,
+.notification-row .notification-background .notification,
+.notification {
+    background: transparent;
+    box-shadow: none;
+    border: none;
+}
+
+.notification-default-action,
+.notification-default-action:hover,
+.notification-default-action:active {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 22px;
+}

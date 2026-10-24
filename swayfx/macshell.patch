@@ -1,0 +1,924 @@
+diff -ruN -x build -x subprojects -x '*.orig*' a/include/sway/desktop/transaction.h b/include/sway/desktop/transaction.h
+--- a/include/sway/desktop/transaction.h	2025-06-09 08:08:01.000000000 +0200
++++ b/include/sway/desktop/transaction.h	2026-10-23 23:47:27.000000000 +0200
+@@ -30,6 +30,22 @@
+  */
+ void transaction_commit_dirty(void);
+ 
++/**
++ * Stop animating a container (macshell layout animation patch). Called when it is destroyed.
++ */
++struct sway_container;
++void transaction_anim_forget(struct sway_container *con);
++
++/**
++ * The container is being freed: drop every animation reference to it (macshell patch).
++ */
++void transaction_anim_destroyed(struct sway_container *con);
++
++/**
++ * Advance layout animations to the frame about to be rendered (macshell patch).
++ */
++void transaction_anim_frame(void);
++
+ /*
+  * Same as transaction_commit_dirty, but signalling that this is a
+  * client-initiated change has already taken effect.
+diff -ruN -x build -x subprojects -x '*.orig*' a/include/sway/input/cursor.h b/include/sway/input/cursor.h
+--- a/include/sway/input/cursor.h	2025-06-09 08:08:01.000000000 +0200
++++ b/include/sway/input/cursor.h	2026-10-23 21:47:28.000000000 +0200
+@@ -100,6 +100,12 @@
+ void cursor_rebase_all(void);
+ void cursor_update_image(struct sway_cursor *cursor, struct sway_node *node);
+ 
++/**
++ * macshell patch: the cursor is in the gap between two tiled windows. Returns the window whose
++ * right (or bottom) edge borders the gap and sets *edge, or NULL. Dragging there moves the divider.
++ */
++struct sway_container *cursor_gap_resize_target(struct sway_cursor *cursor, enum wlr_edges *edge);
++
+ void cursor_handle_activity_from_idle_source(struct sway_cursor *cursor,
+ 		enum sway_input_idle_source idle_source);
+ void cursor_handle_activity_from_device(struct sway_cursor *cursor,
+diff -ruN -x build -x subprojects -x '*.orig*' a/include/sway/tree/container.h b/include/sway/tree/container.h
+--- a/include/sway/tree/container.h	2025-06-09 08:08:01.000000000 +0200
++++ b/include/sway/tree/container.h	2026-10-23 21:47:28.000000000 +0200
+@@ -79,6 +79,8 @@
+ 
+ 		struct sway_text_node *title_text;
+ 		struct sway_text_node *marks_text;
++		// macOS traffic lights (macshell patch): close, minimize, full screen
++		struct wlr_scene_rect *lights[3];
+ 	} title_bar;
+ 
+ 	struct {
+@@ -151,6 +153,17 @@
+ 	bool shadow_enabled;
+ 	float dim;
+ 
++	// Layout animation (macshell patch): tiled windows glide to their new place.
++	struct {
++		bool valid;               // last_x/last_y hold where it was last laid out
++		bool active;              // in the list of animating containers
++		double last_x, last_y;    // absolute layout position at the last arrange
++		double last_w, last_h;    // and size
++		double start_x, start_y;  // absolute offset from the target when the glide started
++		uint32_t start_ms;
++		int rel_x, rel_y;         // target position inside the parent scene tree
++	} anim;
++
+ 	list_t *marks; // char *
+ 
+ 	struct {
+@@ -193,6 +206,12 @@
+ 
+ void container_update_marks(struct sway_container *container);
+ 
++/**
++ * Which traffic light (0 close, 1 minimize, 2 full screen) is at layout coordinates (lx, ly),
++ * or -1 (macshell patch).
++ */
++int container_traffic_light_at(struct sway_container *con, double lx, double ly);
++
+ size_t parse_title_format(struct sway_container *container, char *buffer);
+ 
+ size_t container_build_representation(enum sway_container_layout layout,
+diff -ruN -x build -x subprojects -x '*.orig*' a/include/sway/tree/workspace.h b/include/sway/tree/workspace.h
+--- a/include/sway/tree/workspace.h	2025-06-09 08:08:01.000000000 +0200
++++ b/include/sway/tree/workspace.h	2026-10-23 23:47:27.000000000 +0200
+@@ -31,6 +31,9 @@
+ 	} layers;
+ 
+ 	struct sway_container *fullscreen;
++	// macshell patch: the fullscreen container at the last arrange, to notice it changing (only
++	// compared or looked up in the tree, never dereferenced on its own)
++	struct sway_container *anim_prev_fs;
+ 
+ 	char *name;
+ 	char *representation;
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/desktop/output.c b/sway/desktop/output.c
+--- a/sway/desktop/output.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/desktop/output.c	2026-10-23 21:34:38.000000000 +0200
+@@ -259,9 +259,11 @@
+ 			bool should_optimize_blur = (closest_con && !container_is_floating_or_child(closest_con)) || config->blur_xray;
+ 			wlr_scene_buffer_set_backdrop_blur_optimized(buffer, should_optimize_blur);
+ 		} else if (wlr_subsurface_try_from_wlr_surface(surface->surface)) {
++			// Like the main surface: a title bar covers the top corners, so only round the
++			// bottom ones (otherwise apps drawing into subsurfaces, e.g. Firefox, get notches)
+ 			wlr_scene_buffer_set_corner_radius(buffer,
+ 					container_has_corner_radius(closest_con) ? corner_radius : 0,
+-					CORNER_LOCATION_ALL);
++					has_titlebar ? CORNER_LOCATION_BOTTOM : CORNER_LOCATION_ALL);
+ 		} else if ((layer_surface = wlr_layer_surface_v1_try_from_wlr_surface(surface->surface))
+ 				&& layer_surface->data) {
+ 			// Layer effects
+@@ -306,6 +308,7 @@
+ 	if (!output->enabled) {
+ 		return 0;
+ 	}
++	transaction_anim_frame();  // macshell patch: glide windows in step with the display
+ 	output_configure_scene(output, &root->root_scene->tree.node, 1.0f,
+ 			0, false, false, NULL);
+ 
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/desktop/transaction.c b/sway/desktop/transaction.c
+--- a/sway/desktop/transaction.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/desktop/transaction.c	2026-10-23 23:50:45.000000000 +0200
+@@ -19,6 +19,7 @@
+ #include "sway/tree/workspace.h"
+ #include "list.h"
+ #include "log.h"
++#include <math.h>
+ 
+ struct sway_transaction {
+ 	struct wl_event_source *timer;
+@@ -288,6 +289,363 @@
+ static void arrange_container(struct sway_container *con,
+ 		int width, int height, bool title_bar, int gaps);
+ 
++/* ---------------------------------------------------------------- layout animation (macshell patch)
++ *
++ * When a transaction re-arranges the tiling layout, each container's scene node is not moved
++ * straight to its new place: it starts where it was on screen and glides there (ease-out cubic).
++ * Offsets are kept in absolute layout coordinates; a node's position inside its parent is its
++ * target plus its own remaining offset minus its parent's, so nested containers stay consistent.
++ * Duration: $SWAYFX_ANIM_MS (default 220, 0 disables). Floating and fullscreen windows never glide.
++ */
++static list_t *anim_list = NULL;
++static int anim_ms = -1;
++static uint32_t anim_frame_ms = 0;  // time of the frame being drawn (0 = between frames)
++
++static int anim_duration(void) {
++	if (anim_ms < 0) {
++		const char *env = getenv("SWAYFX_ANIM_MS");
++		anim_ms = env ? atoi(env) : 170;
++		if (anim_ms < 0) {
++			anim_ms = 0;
++		}
++	}
++	return anim_ms;
++}
++
++static uint32_t anim_now(void) {
++	if (anim_frame_ms) {
++		return anim_frame_ms;  // every container in a frame uses the same instant
++	}
++	struct timespec ts;
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
++}
++
++static void anim_remaining(struct sway_container *con, uint32_t now, double *x, double *y) {
++	*x = *y = 0;
++	if (!con || !con->anim.active || anim_duration() <= 0) {
++		return;
++	}
++	double t = (double)(now - con->anim.start_ms) / anim_duration();
++	if (t >= 1) {
++		return;
++	}
++	double u = 1 - t;
++	double k = u * u * u * u;  // what is left of an ease-out quart: quick start, long soft landing
++	*x = con->anim.start_x * k;
++	*y = con->anim.start_y * k;
++}
++
++static void anim_apply(struct sway_container *con, uint32_t now) {
++	double cx, cy, px, py;
++	anim_remaining(con, now, &cx, &cy);
++	anim_remaining(con->current.parent, now, &px, &py);
++	wlr_scene_node_set_position(&con->scene_tree->node,
++		con->anim.rel_x + (int)round(cx - px), con->anim.rel_y + (int)round(cy - py));
++}
++
++static void anim_drop(struct sway_container *con) {
++	if (!con->anim.active || !anim_list) {
++		return;
++	}
++	int i = list_find(anim_list, con);
++	if (i >= 0) {
++		list_del(anim_list, i);
++	}
++	con->anim.active = false;
++}
++
++void transaction_anim_forget(struct sway_container *con) {
++	anim_drop(con);
++	con->anim.valid = false;
++}
++
++static void anim_request_frames(void) {
++	for (int i = 0; i < root->outputs->length; i++) {
++		struct sway_output *output = root->outputs->items[i];
++		if (output->enabled) {
++			wlr_output_schedule_frame(output->wlr_output);
++		}
++	}
++}
++
++/* ---------------------------------------------------------------- fullscreen zoom (macshell patch)
++ *
++ * Entering fullscreen, the window grows from where it was to the whole output; leaving, it shrinks
++ * from the output back into its place. What moves is a snapshot of the window's buffers (taken
++ * once the client has drawn at its new size), scaled with dest sizes, in root->layers.fullscreen
++ * so it passes over the bars. Meanwhile the real window is hidden and, when entering, the output
++ * keeps showing the desktop (no black fullscreen backdrop) until the zoom ends.
++ * Duration: $SWAYFX_FS_ANIM_MS (default 200, 0 disables).
++ */
++#define FS_ANIM_MAX_BUFS 32
++
++static struct {
++	bool active;
++	bool entering;
++	struct sway_container *con;
++	struct sway_workspace *ws;
++	struct wlr_scene_tree *tree;
++	struct {
++		struct wlr_scene_buffer *buf;
++		double x, y, w, h;  // inside the window's content box, at full (target) size
++	} bufs[FS_ANIM_MAX_BUFS];
++	int n;
++	struct wlr_box from, to;  // layout coordinates of the content box
++	uint32_t start_ms;
++} fsa;
++
++static int fs_anim_ms = -1;
++
++static int fs_anim_duration(void) {
++	if (fs_anim_ms < 0) {
++		const char *env = getenv("SWAYFX_FS_ANIM_MS");
++		fs_anim_ms = env ? atoi(env) : 200;
++		if (fs_anim_ms < 0) {
++			fs_anim_ms = 0;
++		}
++	}
++	return fs_anim_ms;
++}
++
++static void arrange_root(struct sway_root *root);
++
++struct fs_snap_ctx {
++	int ox, oy;  // content_tree offset inside the view
++};
++
++static void fs_snap_iterator(struct wlr_scene_buffer *buffer, int sx, int sy, void *data) {
++	struct fs_snap_ctx *ctx = data;
++	if (fsa.n >= FS_ANIM_MAX_BUFS || !buffer->buffer) {
++		return;
++	}
++	struct wlr_scene_buffer *sbuf = wlr_scene_buffer_create(fsa.tree, NULL);
++	if (!sbuf) {
++		return;
++	}
++	int w = buffer->dst_width ? buffer->dst_width : buffer->buffer->width;
++	int h = buffer->dst_height ? buffer->dst_height : buffer->buffer->height;
++	wlr_scene_buffer_set_source_box(sbuf, &buffer->src_box);
++	wlr_scene_buffer_set_transform(sbuf, buffer->transform);
++	wlr_scene_buffer_set_buffer(sbuf, buffer->buffer);
++	wlr_scene_buffer_set_dest_size(sbuf, w, h);
++	fsa.bufs[fsa.n].buf = sbuf;
++	fsa.bufs[fsa.n].x = ctx->ox + sx;
++	fsa.bufs[fsa.n].y = ctx->oy + sy;
++	fsa.bufs[fsa.n].w = w;
++	fsa.bufs[fsa.n].h = h;
++	fsa.n++;
++}
++
++static void fs_anim_stop(void) {
++	if (!fsa.active) {
++		return;
++	}
++	fsa.active = false;
++	if (!fsa.entering && fsa.con) {
++		wlr_scene_node_set_enabled(&fsa.con->scene_tree->node, true);  // the real window again
++	}
++	if (fsa.tree) {
++		wlr_scene_node_destroy(&fsa.tree->node);
++		fsa.tree = NULL;
++	}
++	fsa.n = 0;
++	fsa.con = NULL;
++	fsa.ws = NULL;
++}
++
++void transaction_anim_destroyed(struct sway_container *con) {
++	if (fsa.active && fsa.con == con) {
++		fsa.con = NULL;  // going away: don't touch it
++		fs_anim_stop();
++	}
++	for (int i = 0; root && i < root->outputs->length; i++) {
++		struct sway_output *output = root->outputs->items[i];
++		for (int j = 0; j < output->current.workspaces->length; j++) {
++			struct sway_workspace *ws = output->current.workspaces->items[j];
++			if (ws->anim_prev_fs == con) {
++				ws->anim_prev_fs = NULL;
++			}
++		}
++	}
++}
++
++static bool fs_list_has(list_t *list, struct sway_container *con) {
++	for (int i = 0; list && i < list->length; i++) {
++		struct sway_container *c = list->items[i];
++		if (c == con || fs_list_has(c->current.children, con)) {
++			return true;
++		}
++	}
++	return false;
++}
++
++// Snapshot the view's buffers and start zooming its content box from `from` to `to`.
++static bool fs_anim_begin(struct sway_container *con, struct sway_workspace *ws, bool entering,
++		struct wlr_box from, struct wlr_box to) {
++	fs_anim_stop();
++	if (fs_anim_duration() <= 0 || !con->view || from.width <= 0 || from.height <= 0 ||
++			to.width <= 0 || to.height <= 0) {
++		return false;
++	}
++	struct sway_view *view = con->view;
++	fsa.tree = wlr_scene_tree_create(root->layers.fullscreen);
++	if (!fsa.tree) {
++		return false;
++	}
++	fsa.n = 0;
++	struct fs_snap_ctx ctx = {0};
++	struct wlr_scene_node *src;
++	if (view->saved_surface_tree && view->saved_surface_tree->node.enabled) {
++		src = &view->saved_surface_tree->node;
++	} else {
++		src = &view->content_tree->node;
++		ctx.ox = view->content_tree->node.x;
++		ctx.oy = view->content_tree->node.y;
++	}
++	wlr_scene_node_for_each_buffer(src, fs_snap_iterator, &ctx);
++	if (fsa.n == 0) {
++		wlr_scene_node_destroy(&fsa.tree->node);
++		fsa.tree = NULL;
++		return false;
++	}
++	wlr_scene_node_raise_to_top(&fsa.tree->node);
++	fsa.active = true;
++	fsa.entering = entering;
++	fsa.con = con;
++	fsa.ws = ws;
++	fsa.from = from;
++	fsa.to = to;
++	fsa.start_ms = anim_now();
++	return true;
++}
++
++// Position / scale the snapshot for this frame; false once the zoom is over.
++static bool fs_anim_apply(uint32_t now) {
++	double t = (double)(now - fsa.start_ms) / fs_anim_duration();
++	if (t >= 1) {
++		return false;
++	}
++	if (t < 0) {
++		t = 0;
++	}
++	double u = 1 - t;
++	double e = 1 - u * u * u;  // ease-out cubic
++	double bx = fsa.from.x + (fsa.to.x - fsa.from.x) * e;
++	double by = fsa.from.y + (fsa.to.y - fsa.from.y) * e;
++	double bw = fsa.from.width + (fsa.to.width - fsa.from.width) * e;
++	double bh = fsa.from.height + (fsa.to.height - fsa.from.height) * e;
++	// the snapshot is the window at its target size: squeeze it into this frame's box
++	double kx = bw / fsa.to.width, ky = bh / fsa.to.height;
++	// windowed corners when small, square when filling the output
++	double windowed = fsa.entering ? 1 - e : e;
++	int radius = (int)round(config->corner_radius * windowed);
++	for (int i = 0; i < fsa.n; i++) {
++		struct wlr_scene_buffer *b = fsa.bufs[i].buf;
++		wlr_scene_node_set_position(&b->node, (int)round(bx + fsa.bufs[i].x * kx),
++			(int)round(by + fsa.bufs[i].y * ky));
++		int w = (int)round(fsa.bufs[i].w * kx), h = (int)round(fsa.bufs[i].h * ky);
++		wlr_scene_buffer_set_dest_size(b, w > 0 ? w : 1, h > 0 ? h : 1);
++		bool big = fsa.bufs[i].w * 2 >= fsa.to.width && fsa.bufs[i].h * 2 >= fsa.to.height;
++		wlr_scene_buffer_set_corner_radius(b, big ? radius : 0, CORNER_LOCATION_ALL);
++	}
++	if (!fsa.entering && fsa.con) {
++		// arranges during the zoom re-enable the window: keep it hidden until the snapshot lands
++		wlr_scene_node_set_enabled(&fsa.con->scene_tree->node, false);
++	}
++	return true;
++}
++
++static void fs_anim_frame(uint32_t now) {
++	if (!fsa.active) {
++		return;
++	}
++	if (fs_anim_apply(now)) {
++		anim_request_frames();
++		return;
++	}
++	fs_anim_stop();
++	arrange_root(root);  // the real (fullscreen or tiled) state takes over
++	anim_request_frames();
++}
++
++// Called by every output right before it renders: move everything to where it is at this frame,
++// so the glide is in step with the display (no timer drifting against the refresh).
++void transaction_anim_frame(void) {
++	if (fsa.active) {
++		uint32_t t = anim_now();
++		fs_anim_frame(t);
++	}
++	if (!anim_list || anim_list->length == 0) {
++		return;
++	}
++	anim_frame_ms = 0;
++	uint32_t now = anim_now();
++	anim_frame_ms = now;
++	for (int i = 0; i < anim_list->length; i++) {
++		anim_apply(anim_list->items[i], now);
++	}
++	for (int i = anim_list->length - 1; i >= 0; i--) {
++		struct sway_container *con = anim_list->items[i];
++		if (now - con->anim.start_ms >= (uint32_t)anim_duration()) {
++			con->anim.active = false;
++			list_del(anim_list, i);
++		}
++	}
++	anim_frame_ms = 0;
++	if (anim_list->length > 0) {
++		anim_request_frames();
++	}
++}
++
++// Place a tiled container at (rx, ry) inside its parent's scene tree, gliding from where it was.
++static void anim_place(struct sway_container *con, int rx, int ry) {
++	if (!anim_list) {
++		anim_list = create_list();
++	}
++	int dur = anim_duration();
++	uint32_t now = anim_now();
++	double ax = con->current.x, ay = con->current.y;
++	double ox = 0, oy = 0;
++	if (con->anim.valid && dur > 0) {
++		double rem_x, rem_y;
++		anim_remaining(con, now, &rem_x, &rem_y);
++		ox = con->anim.last_x + rem_x - ax;
++		oy = con->anim.last_y + rem_y - ay;
++	}
++	// interactive resizing changes sizes a few px at a time: follow it exactly (gliding the
++	// position while the size jumps would make the outer edges wobble)
++	double dw = con->anim.valid ? fabs(con->current.width - con->anim.last_w) : 0;
++	double dh = con->anim.valid ? fabs(con->current.height - con->anim.last_h) : 0;
++	bool small_resize = (dw > 0 || dh > 0) && dw <= 60 && dh <= 60;
++	if (small_resize) {
++		ox = oy = 0;
++	}
++	con->anim.valid = true;
++	con->anim.last_x = ax;
++	con->anim.last_y = ay;
++	con->anim.last_w = con->current.width;
++	con->anim.last_h = con->current.height;
++	con->anim.rel_x = rx;
++	con->anim.rel_y = ry;
++	bool parent_moving = con->current.parent && con->current.parent->anim.active && !small_resize;
++	bool still = fabs(ox) < 1 && fabs(oy) < 1;
++	if (dur <= 0 || (still && !parent_moving) || fabs(ox) > 4000 || fabs(oy) > 4000) {
++		anim_drop(con);
++		wlr_scene_node_set_position(&con->scene_tree->node, rx, ry);
++		return;
++	}
++	con->anim.start_x = ox;
++	con->anim.start_y = oy;
++	con->anim.start_ms = now;
++	if (!con->anim.active) {
++		con->anim.active = true;
++		list_add(anim_list, con);
++	}
++	anim_apply(con, now);
++	anim_request_frames();
++}
++
+ static void arrange_children(enum sway_container_layout layout, list_t *children,
+ 		struct sway_container *active, struct wlr_scene_tree *content,
+ 		int width, int height, int gaps) {
+@@ -312,7 +670,7 @@
+ 				next_title_offset - title_offset, title_bar_height);
+ 			wlr_scene_node_set_enabled(&child->border.tree->node, activated);
+ 			wlr_scene_node_set_enabled(&child->shadow->node, false);
+-			wlr_scene_node_set_position(&child->scene_tree->node, 0, title_bar_height);
++			anim_place(child, 0, title_bar_height);
+ 			wlr_scene_node_reparent(&child->scene_tree->node, content);
+ 
+ 			if (activated) {
+@@ -342,7 +700,7 @@
+ 			arrange_title_bar(child, 0, y - title_height, width, title_bar_height);
+ 			wlr_scene_node_set_enabled(&child->border.tree->node, activated);
+ 			wlr_scene_node_set_enabled(&child->shadow->node, false);
+-			wlr_scene_node_set_position(&child->scene_tree->node, 0, title_height);
++			anim_place(child, 0, title_height);
+ 			wlr_scene_node_reparent(&child->scene_tree->node, content);
+ 
+ 			if (activated) {
+@@ -363,7 +721,7 @@
+ 			wlr_scene_node_set_enabled(&child->border.tree->node, true);
+ 			wlr_scene_node_set_enabled(&child->shadow->node,
+ 					container_has_shadow(child) && child->view);
+-			wlr_scene_node_set_position(&child->scene_tree->node, 0, off);
++			anim_place(child, 0, off);
+ 			wlr_scene_node_reparent(&child->scene_tree->node, content);
+ 			arrange_container(child, width, cheight, true, gaps);
+ 			off += cheight + gaps;
+@@ -377,7 +735,7 @@
+ 			wlr_scene_node_set_enabled(&child->border.tree->node, true);
+ 			wlr_scene_node_set_enabled(&child->shadow->node,
+ 					container_has_shadow(child) && child->view);
+-			wlr_scene_node_set_position(&child->scene_tree->node, off, 0);
++			anim_place(child, off, 0);
+ 			wlr_scene_node_reparent(&child->scene_tree->node, content);
+ 			arrange_container(child, cwidth, height, true, gaps);
+ 			off += cwidth + gaps;
+@@ -582,6 +940,7 @@
+ 		struct sway_container *fs, struct sway_workspace *ws,
+ 		int width, int height) {
+ 	struct wlr_scene_node *fs_node;
++	transaction_anim_forget(fs);
+ 	if (fs->view) {
+ 		fs_node = &fs->view->scene_tree->node;
+ 
+@@ -623,6 +982,7 @@
+ 		}
+ 
+ 		wlr_scene_node_reparent(&floater->scene_tree->node, layer);
++		transaction_anim_forget(floater);  // dragging must follow the pointer exactly
+ 		wlr_scene_node_set_position(&floater->scene_tree->node,
+ 			floater->current.x, floater->current.y);
+ 		wlr_scene_node_set_enabled(&floater->scene_tree->node, true);
+@@ -676,21 +1036,64 @@
+ 
+ 		if (activated) {
+ 			struct sway_container *fs = child->current.fullscreen;
+-			wlr_scene_node_set_enabled(&child->layers.tiling->node, !fs);
++			// macshell patch: zoom when this workspace's fullscreen window changes
++			struct sway_container *prev_fs = child->anim_prev_fs;
++			bool changed = fs != prev_fs;
++			child->anim_prev_fs = fs;
++			struct wlr_box from_box = {0};
++			bool zoom_in = false;
++			if (changed && fs && fs->view && !root->fullscreen_global) {
++				if (fs->anim.valid) {  // its tiled place, minus the title bar
++					int title = fs->current.border == B_NORMAL ? (int)container_titlebar_height() : 0;
++					from_box = (struct wlr_box){ (int)fs->anim.last_x, (int)fs->anim.last_y + title,
++						(int)fs->anim.last_w, (int)fs->anim.last_h - title };
++				} else if (fs->saved_width > 0 && fs->saved_height > 0) {  // floating
++					from_box = (struct wlr_box){ (int)fs->saved_x, (int)fs->saved_y,
++						(int)fs->saved_width, (int)fs->saved_height };
++				} else {
++					from_box = (struct wlr_box){ output->lx + width / 5, output->ly + height / 5,
++						width * 3 / 5, height * 3 / 5 };
++				}
++				zoom_in = fs_anim_duration() > 0;
++			}
++			if (zoom_in) {
++				fs_anim_stop();
++				fsa.active = true;  // provisional, so the desktop stays up below; confirmed below
++				fsa.entering = true;
++				fsa.ws = child;
++				fsa.con = fs;
++			}
++			// while zooming in, keep the desktop (not the fullscreen backdrop) on screen
++			bool fs_shown = fs && !(fsa.active && fsa.entering && fsa.ws == child && fsa.con == fs);
++			wlr_scene_node_set_enabled(&child->layers.tiling->node, !fs_shown);
+ 			wlr_scene_node_set_enabled(&child->layers.fullscreen->node, fs);
+ 
+ 			arrange_workspace_floating(child);
+ 
+-			wlr_scene_node_set_enabled(&output->layers.shell_background->node, !fs);
+-			wlr_scene_node_set_enabled(&output->layers.shell_bottom->node, !fs);
+-			wlr_scene_node_set_enabled(&output->layers.blur_layer->node, !fs);
+-			wlr_scene_node_set_enabled(&output->layers.fullscreen->node, fs);
++			wlr_scene_node_set_enabled(&output->layers.shell_background->node, !fs_shown);
++			wlr_scene_node_set_enabled(&output->layers.shell_bottom->node, !fs_shown);
++			wlr_scene_node_set_enabled(&output->layers.blur_layer->node, !fs_shown);
++			wlr_scene_node_set_enabled(&output->layers.fullscreen->node, fs_shown);
+ 
+ 			if (fs) {
+ 				wlr_scene_rect_set_size(output->fullscreen_background, width, height);
+ 
+ 				arrange_fullscreen(child->layers.fullscreen, fs, child,
+ 					width, height);
++				if (zoom_in) {
++					fsa.active = false;
++					struct wlr_box to = { output->lx, output->ly, width, height };
++					if (!fs_anim_begin(fs, child, true, from_box, to)) {
++						// nothing to animate: show the fullscreen state right away
++						wlr_scene_node_set_enabled(&child->layers.tiling->node, false);
++						wlr_scene_node_set_enabled(&output->layers.shell_background->node, false);
++						wlr_scene_node_set_enabled(&output->layers.shell_bottom->node, false);
++						wlr_scene_node_set_enabled(&output->layers.blur_layer->node, false);
++						wlr_scene_node_set_enabled(&output->layers.fullscreen->node, true);
++					} else {
++						anim_request_frames();
++					}
++				}
+ 			} else {
+ 				struct wlr_box *area = &output->usable_area;
+ 				struct side_gaps *gaps = &child->current_gaps;
+@@ -701,6 +1104,22 @@
+ 				arrange_workspace_tiling(child,
+ 					area->width - gaps->left - gaps->right,
+ 					area->height - gaps->top - gaps->bottom);
++
++				// macshell patch: the window that just left fullscreen shrinks back into place
++				if (changed && prev_fs && !root->fullscreen_global &&
++						(fs_list_has(child->current.tiling, prev_fs) ||
++						 fs_list_has(child->current.floating, prev_fs)) && prev_fs->view) {
++					struct sway_view *view = prev_fs->view;
++					int vx = 0, vy = 0;
++					wlr_scene_node_coords(&view->scene_tree->node, &vx, &vy);
++					struct wlr_box to = { vx, vy, prev_fs->current.content_width,
++						prev_fs->current.content_height };
++					struct wlr_box from = { output->lx, output->ly, width, height };
++					if (fs_anim_begin(prev_fs, child, false, from, to)) {
++						wlr_scene_node_set_enabled(&prev_fs->scene_tree->node, false);
++						anim_request_frames();
++					}
++				}
+ 			}
+ 		} else {
+ 			wlr_scene_node_set_enabled(&child->layers.tiling->node, false);
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/input/cursor.c b/sway/input/cursor.c
+--- a/sway/input/cursor.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/input/cursor.c	2026-10-23 21:49:01.000000000 +0200
+@@ -159,8 +159,55 @@
+ 	}
+ }
+ 
++static struct sway_container *tiled_window_at(struct sway_seat *seat, double x, double y) {
++	struct wlr_surface *surface = NULL;
++	double sx, sy;
++	struct sway_node *node = node_at_coords(seat, x, y, &surface, &sx, &sy);
++	if (!node || node->type != N_CONTAINER) {
++		return NULL;
++	}
++	struct sway_container *con = node->sway_container;
++	if (!con->view || container_is_floating_or_child(con) || container_is_fullscreen_or_child(con)) {
++		return NULL;
++	}
++	return con;
++}
++
++struct sway_container *cursor_gap_resize_target(struct sway_cursor *cursor, enum wlr_edges *edge) {
++	double x = cursor->cursor->x, y = cursor->cursor->y;
++	struct sway_seat *seat = cursor->seat;
++	struct sway_node *here = node_at_coords(seat, x, y, &(struct wlr_surface *){NULL},
++		&(double){0}, &(double){0});
++	if (here && here->type == N_CONTAINER && here->sway_container->view) {
++		return NULL;  // over a window (its title bar or contents), not in a gap
++	}
++	struct sway_workspace *ws = here && here->type == N_WORKSPACE ? here->sway_workspace : NULL;
++	int reach = (ws ? ws->gaps_inner : config->gaps_inner) + 3;
++
++	struct sway_container *a = tiled_window_at(seat, x - reach, y);
++	struct sway_container *b = tiled_window_at(seat, x + reach, y);
++	if (a && b && a != b && x >= a->pending.x + a->pending.width - 1 && x <= b->pending.x + 1) {
++		*edge = WLR_EDGE_RIGHT;
++		return a;
++	}
++	a = tiled_window_at(seat, x, y - reach);
++	b = tiled_window_at(seat, x, y + reach);
++	if (a && b && a != b && y >= a->pending.y + a->pending.height - 1 && y <= b->pending.y + 1) {
++		*edge = WLR_EDGE_BOTTOM;
++		return a;
++	}
++	return NULL;
++}
++
+ void cursor_update_image(struct sway_cursor *cursor,
+ 		struct sway_node *node) {
++	enum wlr_edges gap_edge;
++	// gaps lie over the workspace; nothing else is probed (also keeps start-up, before the
++	// scene exists, away from this)
++	if (node && node->type == N_WORKSPACE && cursor_gap_resize_target(cursor, &gap_edge)) {
++		cursor_set_image(cursor, gap_edge == WLR_EDGE_RIGHT ? "col-resize" : "row-resize", NULL);
++		return;
++	}
+ 	if (node && node->type == N_CONTAINER) {
+ 		// Try a node's resize edge
+ 		enum wlr_edges edge = find_resize_edge(node->sway_container, NULL, cursor);
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/input/seatop_default.c b/sway/input/seatop_default.c
+--- a/sway/input/seatop_default.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/input/seatop_default.c	2026-10-23 21:51:32.000000000 +0200
+@@ -5,6 +5,7 @@
+ #include <wlr/types/wlr_tablet_v2.h>
+ #include <wlr/types/wlr_xcursor_manager.h>
+ #include "gesture.h"
++#include "sway/commands.h"
+ #include "sway/desktop/transaction.h"
+ #include "sway/input/cursor.h"
+ #include "sway/input/seat.h"
+@@ -355,12 +356,49 @@
+ 	struct wlr_keyboard *keyboard = wlr_seat_get_keyboard(seat->wlr_seat);
+ 	uint32_t modifiers = keyboard ? wlr_keyboard_get_modifiers(keyboard) : 0;
+ 
++	// macshell patch: the title bar's traffic lights (close / minimize / full screen)
++	if (on_titlebar && cont->view && button == BTN_LEFT) {
++		int light = container_traffic_light_at(cont, cursor->cursor->x, cursor->cursor->y);
++		if (light >= 0) {
++			if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
++				char cmd[200];
++				if (light == 0) {
++					snprintf(cmd, sizeof(cmd), "kill");
++				} else if (light == 2) {
++					snprintf(cmd, sizeof(cmd), "fullscreen toggle");
++				} else {
++					// macshell's taskbar keeps minimized windows; plain scratchpad without it
++					snprintf(cmd, sizeof(cmd), "exec macshell-send minimize:%zu || "
++						"swaymsg '[con_id=%zu] move scratchpad'", cont->node.id, cont->node.id);
++				}
++				list_t *res = execute_command(cmd, seat, cont);
++				for (int i = 0; i < res->length; i++) {
++					free_cmd_results(res->items[i]);
++				}
++				list_free(res);
++				transaction_commit_dirty();
++			}
++			return;  // press and release both belong to the button
++		}
++	}
++
+ 	// Handle mouse bindings
+ 	if (trigger_pointer_button_binding(seat, device, button, state, modifiers,
+ 			on_titlebar, on_border, on_contents, on_workspace)) {
+ 		return;
+ 	}
+ 
++	// macshell patch: drag in the gap between two tiled windows to move the divider
++	if (on_workspace && button == BTN_LEFT && state == WL_POINTER_BUTTON_STATE_PRESSED) {
++		enum wlr_edges gap_edge;
++		struct sway_container *left = cursor_gap_resize_target(cursor, &gap_edge);
++		if (left) {
++			seat_set_focus_container(seat, left);
++			seatop_begin_resize_tiling(seat, left, gap_edge);
++			return;
++		}
++	}
++
+ 	// Handle clicking an empty workspace
+ 	if (node && node->type == N_WORKSPACE) {
+ 		if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/main.c b/sway/main.c
+--- a/sway/main.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/main.c	2026-10-23 21:36:20.000000000 +0200
+@@ -333,6 +333,9 @@
+ 	sway_log(SWAY_INFO, "Starting swayfx version " SWAY_VERSION
+ 			" (based on sway version " SWAY_ORIGINAL_VERSION ")");
+ 
++	// macshell patch: title bars draw their own traffic lights; tells macshell not to overlay its own
++	setenv("SWAYFX_NATIVE_TRAFFIC_LIGHTS", "1", 1);
++
+ 	if (!server_init(&server)) {
+ 		return 1;
+ 	}
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/tree/container.c b/sway/tree/container.c
+--- a/sway/tree/container.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/tree/container.c	2026-10-23 23:47:27.000000000 +0200
+@@ -28,6 +28,11 @@
+ #include "pango.h"
+ #include "log.h"
+ #include "stringop.h"
++#include <math.h>
++
++#define TRAFFIC_DIAMETER 12  // macshell patch: traffic light size, gap and left inset (px)
++#define TRAFFIC_GAP 8
++#define TRAFFIC_LEFT 12
+ 
+ static void handle_output_enter(
+ 		struct wl_listener *listener, void *data) {
+@@ -111,6 +116,11 @@
+ 
+ 	c->title_bar.border = alloc_rect_node(c->title_bar.tree, &failed);
+ 	c->title_bar.background = alloc_rect_node(c->title_bar.tree, &failed);
++	if (view) {
++		for (int i = 0; i < 3; i++) {
++			c->title_bar.lights[i] = alloc_rect_node(c->title_bar.tree, &failed);
++		}
++	}
+ 
+ 	if (view) {
+ 		// only containers with views can have borders
+@@ -277,6 +287,18 @@
+ 	scene_rect_set_color(con->title_bar.background, colors->background, alpha);
+ 	scene_rect_set_color(con->title_bar.border, colors->border, alpha);
+ 
++	if (con->title_bar.lights[0]) {
++		// red / yellow / green on the active window, grey on the others (like macOS)
++		static const float lit[3][4] = {
++			{1.0f, 0.373f, 0.341f, 1.0f}, {0.996f, 0.737f, 0.180f, 1.0f}, {0.157f, 0.784f, 0.251f, 1.0f},
++		};
++		static const float idle[4] = {0.33f, 0.33f, 0.36f, 1.0f};
++		bool active = colors == &config->border_colors.focused;
++		for (int i = 0; i < 3; i++) {
++			scene_rect_set_color(con->title_bar.lights[i], active ? lit[i] : idle, alpha);
++		}
++	}
++
+ 	if (con->view) {
+ 		scene_rect_set_color(con->border.top, colors->child_border, alpha);
+ 		scene_rect_set_color(con->border.bottom, bottom, alpha);
+@@ -388,8 +410,8 @@
+ 			con->corner_radius + con->current.border_thickness - thickness : 0;
+ 	enum corner_location corners = CORNER_LOCATION_TOP;
+ 
+-	enum sway_container_layout layout;
+-	const list_t *siblings;
++	enum sway_container_layout layout = L_NONE;
++	const list_t *siblings = NULL;
+ 	if (con->current.parent) {
+ 		layout = con->current.parent->current.layout;
+ 		siblings = con->current.parent->current.children;
+@@ -441,9 +463,44 @@
+ 			},
+ 	});
+ 
++	// traffic lights at the left end, like macOS (hidden on tabs and stacks)
++	if (con->title_bar.lights[0]) {
++		bool show = layout != L_TABBED && layout != L_STACKED;
++		int d = TRAFFIC_DIAMETER;
++		for (int i = 0; i < 3; i++) {
++			struct wlr_scene_rect *light = con->title_bar.lights[i];
++			wlr_scene_node_set_enabled(&light->node, show);
++			wlr_scene_rect_set_size(light, d, d);
++			wlr_scene_rect_set_corner_radius(light, d / 2, CORNER_LOCATION_ALL);
++			wlr_scene_node_set_position(&light->node,
++				TRAFFIC_LEFT + i * (d + TRAFFIC_GAP), (height - d) / 2);
++		}
++	}
++
+ 	container_update(con);
+ }
+ 
++int container_traffic_light_at(struct sway_container *con, double lx, double ly) {
++	struct wlr_scene_rect *first = con->title_bar.lights[0];
++	if (!first || !first->node.enabled || !con->title_bar.tree->node.enabled) {
++		return -1;
++	}
++	int tx, ty;
++	if (!wlr_scene_node_coords(&con->title_bar.tree->node, &tx, &ty)) {
++		return -1;
++	}
++	int d = TRAFFIC_DIAMETER;
++	for (int i = 0; i < 3; i++) {
++		// generous hit area: the whole cell around each light
++		double cx = tx + TRAFFIC_LEFT + i * (d + TRAFFIC_GAP) + d / 2.0;
++		double cy = ty + first->node.y + d / 2.0;
++		if (fabs(lx - cx) <= d / 2.0 + TRAFFIC_GAP / 2.0 && fabs(ly - cy) <= d / 2.0 + 4) {
++			return i;
++		}
++	}
++	return -1;
++}
++
+ void container_update_marks(struct sway_container *con) {
+ 	char *buffer = NULL;
+ 
+@@ -526,6 +583,8 @@
+ 				"which is still referenced by transactions")) {
+ 		return;
+ 	}
++	transaction_anim_forget(con);
++	transaction_anim_destroyed(con);
+ 	free(con->title);
+ 	free(con->formatted_title);
+ 	free(con->title_format);
+diff -ruN -x build -x subprojects -x '*.orig*' a/sway/tree/view.c b/sway/tree/view.c
+--- a/sway/tree/view.c	2025-06-09 08:08:01.000000000 +0200
++++ b/sway/tree/view.c	2026-10-23 22:32:46.000000000 +0200
+@@ -1,3 +1,5 @@
++#include <math.h>
++#include <wlr/types/wlr_cursor.h>
+ #include <stdlib.h>
+ #include <strings.h>
+ #include <wayland-server-core.h>
+@@ -828,7 +830,27 @@
+ 
+ 	struct sway_container *container = view->container;
+ 	if (target_sibling) {
+-		container_add_sibling(target_sibling, container, 1);
++		// macshell patch: split the focused window towards the side the cursor is on (left/right
++		// half -> side by side, top/bottom -> stacked; the new window goes on the cursor's side).
++		// With the cursor elsewhere (taskbar, launcher) the focused window is split along its
++		// longer side, the new window after it.
++		bool after = true;
++		enum sway_container_layout cur = container_parent_layout(target_sibling);
++		if ((cur == L_HORIZ || cur == L_VERT) && !container_is_fullscreen_or_child(target_sibling)) {
++			struct sway_container *t = target_sibling;
++			double cx = seat->cursor->cursor->x, cy = seat->cursor->cursor->y;
++			double x = t->pending.x, y = t->pending.y, w = t->pending.width, h = t->pending.height;
++			enum sway_container_layout want = w >= h ? L_HORIZ : L_VERT;
++			if (w > 0 && h > 0 && cx >= x && cx < x + w && cy >= y && cy < y + h) {
++				double dx = (cx - (x + w / 2)) / w, dy = (cy - (y + h / 2)) / h;
++				want = fabs(dx) >= fabs(dy) ? L_HORIZ : L_VERT;
++				after = want == L_HORIZ ? dx >= 0 : dy >= 0;
++			}
++			if (want != cur) {
++				container_split(t, want);
++			}
++		}
++		container_add_sibling(target_sibling, container, after);
+ 	} else if (ws) {
+ 		container = workspace_add_tiling(ws, container);
+ 	}

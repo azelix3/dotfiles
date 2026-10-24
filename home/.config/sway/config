@@ -1,0 +1,298 @@
+# Default config for sway
+#
+# Copy this to ~/.config/sway/config and edit it to your liking.
+#
+# Read `man 5 sway` for a complete reference.
+
+### Variables
+#
+# Logo key. Use Mod1 for Alt.
+set $mod Mod4
+# Home row direction keys, like vim
+set $left h
+set $down j
+set $up k
+set $right l
+# Your preferred terminal emulator
+set $term ~/.local/bin/macshell terminal
+# macOS-style shell: dock, Spotlight, Launchpad, Control Center (see ~/.config/macshell)
+set $macshell ~/.local/bin/macshell
+set $menu $macshell spotlight
+
+# Font used for titlebars and sway text (Inter approximates San Francisco)
+font pango:Inter 10
+
+include /etc/sway/config-vars.d/*
+
+# Wallpaper, display scale, keyboard and trackpad are set in System Settings (macshell settings)
+include ~/.config/sway/macshell-settings.conf
+
+### Output configuration
+#
+#
+# Example configuration:
+#
+#   output HDMI-A-1 resolution 1920x1080 position 1920,0
+#
+# You can get the names of your outputs by running: swaymsg -t get_outputs
+
+### Idle / lock configuration
+#
+# Lock after 5 minutes idle, screens off after another 5, lock before sleep.
+# Idle lock / display off, Night Shift, clipboard history, USB mounting, password prompts
+# (timings in System Settings > Lock Screen; started by macshell)
+exec ~/.local/bin/macshell session
+
+### Look and feel
+#
+gaps inner 8
+gaps outer 2
+smart_gaps off
+# macOS-style title bars (traffic-light buttons are drawn on them by macshell)
+smart_borders off
+default_border normal 0
+default_floating_border normal 0
+titlebar_padding 12 7
+titlebar_border_thickness 0
+title_align center
+hide_edge_borders none
+
+#                       border  title bg text    indicator child_border
+client.focused          #38383c #38383c #ececec #38383c   #38383c
+client.focused_inactive #2a2a2d #2a2a2d #8e8e93 #2a2a2d   #2a2a2d
+client.unfocused        #2a2a2d #2a2a2d #8e8e93 #2a2a2d   #2a2a2d
+client.urgent           #ff453a #ff453a #ffffff #ff453a   #ff453a
+
+### Input configuration
+#
+
+### GTK app consistency (fonts/theme for wofi, swaync, etc.)
+exec_always gsettings set org.gnome.desktop.wm.preferences button-layout 'appmenu:'
+# fonts, icon/cursor theme and cursor size: System Settings › Appearance (macshell-settings.conf)
+
+### Lock right away when the session was started by auto-login at boot (see ~/.profile)
+exec sh -c '[ "$MACSHELL_LOCK_ON_LOGIN" = 1 ] && ~/.local/bin/macshell lock -f --boot'
+
+### Menu bar, notification center, dock/Spotlight/Launchpad/Control Center
+exec waybar
+# Notifications are served by macshell (notifications.py); swaync is no longer started
+exec $macshell daemon
+
+### Floating utility windows (like macOS panels)
+for_window [app_id="org.pulseaudio.pavucontrol"] floating enable, resize set 720 520
+for_window [app_id="nm-connection-editor"] floating enable
+for_window [title="^Join Wi-Fi$"] floating enable, resize set 640 220
+for_window [title="^Bluetooth$"] floating enable, resize set 720 420
+for_window [window_role="pop-up"] floating enable
+for_window [window_type="dialog"] floating enable
+for_window [app_id="dev.macshell.Settings"] floating enable, resize set 900 660
+for_window [app_id="dev.macshell.TaskManager"] floating enable, resize set 920 720
+for_window [app_id="org.gnome.Calculator"] floating enable
+for_window [title="^(Add Fingerprint|Remove Fingerprints|Change Password|Software Update|Firmware Update)$"] floating enable, resize set 760 440
+# Don't lock or blank the screen while something is full screen (videos, presentations)
+for_window [all] inhibit_idle fullscreen
+
+### Input configuration
+#
+# Example configuration:
+#
+#   input "2:14:SynPS/2_Synaptics_TouchPad" {
+#       dwt enabled
+#       tap enabled
+#       natural_scroll enabled
+#       middle_emulation enabled
+#   }
+#
+# You can get the names of your inputs by running: swaymsg -t get_inputs
+# Read `man 5 sway-input` for more information about this section.
+
+### Key bindings
+#
+# Basics:
+#
+    # Start a terminal
+    bindsym $mod+Return exec $term
+
+    # Close focused window (like Cmd+Q)
+    bindsym $mod+q kill
+
+    # Spotlight (Cmd+Space), Launchpad, Control Center, Notification Center, Force Quit
+    bindsym $mod+d exec $menu
+    bindsym $mod+space exec $menu
+    bindsym $mod+g exec $macshell launchpad
+    bindsym XF86LaunchA exec $macshell launchpad
+    bindsym $mod+c exec $macshell clipboard
+    bindsym $mod+Ctrl+c exec $macshell control
+    # Super on its own: Ask Claude, listening (sway cancels this as soon as another key joins Super)
+    bindsym --release Super_L exec macshell-send claude:voice || $macshell claude
+    bindsym $mod+n exec macshell-send notifications || $macshell notifications
+    bindsym $mod+Mod1+Escape exec $macshell forcequit
+    bindsym Ctrl+Shift+Escape exec $macshell taskmanager
+    # Alt+Tab: the last 5 windows, any workspace (macshell switcher.py)
+    bindsym Mod1+Tab exec macshell-send switcher:next
+    bindsym Mod1+Shift+Tab exec macshell-send switcher:prev
+
+    # Screenshots like macOS: Cmd+Shift+3 full screen, Cmd+Shift+4 selection (saved to ~/Pictures/Screenshots)
+    bindsym --to-code $mod+Shift+3 exec $macshell screenshot:full
+    bindsym --to-code $mod+Shift+4 exec $macshell screenshot:area
+    bindsym --to-code $mod+Shift+5 exec $macshell screenshot:window
+
+    # Drag floating windows by holding down $mod and left mouse button.
+    # Resize them with right mouse button + $mod.
+    # Despite the name, also works for non-floating windows.
+    # Change normal to inverse to use left mouse button for resizing and right
+    # mouse button for dragging.
+    floating_modifier $mod normal
+
+    # Reload the configuration file
+    bindsym $mod+Shift+c reload
+
+    # Exit sway (logs you out of your Wayland session)
+    bindsym $mod+Shift+e exec swaynag -t warning -m 'You pressed the exit shortcut. Do you really want to exit sway? This will end your Wayland session.' -B 'Yes, exit sway' 'swaymsg exit'
+
+    # Lock the screen (like Cmd+Ctrl+Q)
+    bindsym $mod+Shift+x exec ~/.local/bin/macshell lock
+
+    # Power menu (Apple-menu-style shutdown dialog)
+    bindsym $mod+Shift+p exec $macshell apple
+#
+# Moving around:
+#
+    # Move your focus around
+    bindsym $mod+$left focus left
+    bindsym $mod+$down focus down
+    bindsym $mod+$up focus up
+    bindsym $mod+$right focus right
+    # Or use $mod+[up|down|left|right]
+    bindsym $mod+Left focus left
+    bindsym $mod+Down focus down
+    bindsym $mod+Up focus up
+    bindsym $mod+Right focus right
+
+    # Move the focused window with the same, but add Shift
+    bindsym $mod+Shift+$left move left
+    bindsym $mod+Shift+$down move down
+    bindsym $mod+Shift+$up move up
+    bindsym $mod+Shift+$right move right
+    # Ditto, with arrow keys
+    bindsym $mod+Shift+Left move left
+    bindsym $mod+Shift+Down move down
+    bindsym $mod+Shift+Up move up
+    bindsym $mod+Shift+Right move right
+#
+# Workspaces:
+#
+    # Switch to workspace (keycodes of the number row: works on AZERTY without Shift)
+    bindcode $mod+10 workspace number 1
+    bindcode $mod+11 workspace number 2
+    bindcode $mod+12 workspace number 3
+    bindcode $mod+13 workspace number 4
+    bindcode $mod+14 workspace number 5
+    bindcode $mod+15 workspace number 6
+    bindcode $mod+16 workspace number 7
+    bindcode $mod+17 workspace number 8
+    bindcode $mod+18 workspace number 9
+    bindcode $mod+19 workspace number 10
+    # Move focused container to workspace
+    bindsym $mod+Shift+1 move container to workspace number 1
+    bindsym $mod+Shift+2 move container to workspace number 2
+    bindsym $mod+Shift+3 move container to workspace number 3
+    bindsym $mod+Shift+4 move container to workspace number 4
+    bindsym $mod+Shift+5 move container to workspace number 5
+    bindsym $mod+Shift+6 move container to workspace number 6
+    bindsym $mod+Shift+7 move container to workspace number 7
+    bindsym $mod+Shift+8 move container to workspace number 8
+    bindsym $mod+Shift+9 move container to workspace number 9
+    bindsym $mod+Shift+0 move container to workspace number 10
+    # Note: workspaces can have any name you want, not just numbers.
+    # We just use 1-10 as the default.
+#
+# Layout stuff:
+#
+    # You can "split" the current object of your focus with
+    # $mod+b or $mod+v, for horizontal and vertical splits
+    # respectively.
+    bindsym $mod+b splith
+    bindsym $mod+v splitv
+
+    # Switch the current container between different layout styles
+    bindsym $mod+s layout stacking
+    bindsym $mod+w layout tabbed
+    bindsym $mod+e layout toggle split
+
+    # Make the current focus fullscreen
+    bindsym $mod+f fullscreen
+
+    # Toggle the current focus between tiling and floating mode
+    bindsym $mod+Shift+space floating toggle
+
+    # Swap focus between the tiling area and the floating area ($mod+space is Spotlight)
+    bindsym $mod+Ctrl+space focus mode_toggle
+
+    # Move focus to the parent container
+    bindsym $mod+a focus parent
+#
+# Scratchpad:
+#
+    # Sway has a "scratchpad", which is a bag of holding for windows.
+    # You can send windows there and get them back later.
+
+    # Move the currently focused window to the scratchpad
+    bindsym $mod+Shift+minus move scratchpad
+
+    # Show the next scratchpad window or hide the focused scratchpad window.
+    # If there are multiple scratchpad windows, this command cycles through them.
+    bindsym $mod+minus scratchpad show
+#
+# Resizing containers:
+#
+mode "resize" {
+    # left will shrink the containers width
+    # right will grow the containers width
+    # up will shrink the containers height
+    # down will grow the containers height
+    bindsym $left resize shrink width 10px
+    bindsym $down resize grow height 10px
+    bindsym $up resize shrink height 10px
+    bindsym $right resize grow width 10px
+
+    # Ditto, with arrow keys
+    bindsym Left resize shrink width 10px
+    bindsym Down resize grow height 10px
+    bindsym Up resize shrink height 10px
+    bindsym Right resize grow width 10px
+
+    # Return to default mode
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+bindsym $mod+r mode "resize"
+#
+# Utilities:
+#
+    # Special keys to adjust volume via PulseAudio
+    bindsym --locked --no-repeat XF86AudioMute exec macshell-send volume:mute || wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+    bindsym --locked XF86AudioLowerVolume exec macshell-send volume:down || wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+    bindsym --locked XF86AudioRaiseVolume exec macshell-send volume:up || wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+    bindsym --locked --no-repeat XF86AudioMicMute exec macshell-micmute && macshell-send osd:mic
+    # Special keys to adjust brightness (macshell fades it and shows the OSD; brightnessctl if it isn't running)
+    bindsym --locked XF86MonBrightnessDown exec macshell-send brightness:down || brightnessctl set 10%-
+    bindsym --locked XF86MonBrightnessUp exec macshell-send brightness:up || brightnessctl set 10%+
+    # Keyboard backlight keys (ThinkPad Fn+Space is handled in firmware; macshell watches it for the OSD)
+    bindsym --locked --no-repeat XF86KbdBrightnessDown exec macshell-send kbd:down
+    bindsym --locked --no-repeat XF86KbdBrightnessUp exec macshell-send kbd:up
+    bindsym --locked --no-repeat XF86KbdLightOnOff exec macshell-send kbd:toggle
+    # Media keys (Zen, Celluloid... anything with media controls)
+    bindsym --locked XF86AudioPlay exec playerctl play-pause
+    bindsym --locked XF86AudioNext exec playerctl next
+    bindsym --locked XF86AudioPrev exec playerctl previous
+    # Special key to take a screenshot with grim
+    bindsym Print exec $macshell screenshot:full
+
+#
+# Status Bar:
+#
+# Replaced by waybar (styled as a macOS menu bar, see ~/.config/waybar),
+# launched above via `exec waybar`. No native swaybar block needed.
+
+include /etc/sway/config.d/*

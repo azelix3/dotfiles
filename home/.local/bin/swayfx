@@ -1,0 +1,3 @@
+#!/bin/sh
+# Start SwayFX (sway with blur, rounded corners and shadows). Plain `sway` remains the fallback.
+exec "$HOME/.local/opt/swayfx/bin/sway" -c "$HOME/.config/sway/config-fx" "$@"

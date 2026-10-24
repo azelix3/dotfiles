@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Settings
+Comment=Wi-Fi, Bluetooth, sound, displays, wallpaper and more
+Exec=@HOME@/.local/bin/macshell settings
+Icon=preferences-system
+Terminal=false
+Categories=Settings;System;
+Keywords=preferences;control;panel;wallpaper;wifi;bluetooth;sound;display;keyboard;trackpad;battery;
+StartupWMClass=dev.macshell.Settings

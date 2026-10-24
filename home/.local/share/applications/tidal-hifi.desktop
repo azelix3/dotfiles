@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TIDAL
+GenericName=Music Player
+Comment=Stream music in HiFi with TIDAL
+Exec=@HOME@/.local/opt/tidal-hifi/tidal-hifi --ozone-platform-hint=auto %U
+Icon=tidal-hifi
+Terminal=false
+Categories=Audio;Music;Player;AudioVideo;
+MimeType=x-scheme-handler/tidal;
+StartupWMClass=tidal-hifi

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Waybar battery item (custom/battery): like macOS, a battery that reports 99% or more reads 100%.
+B=/sys/class/power_supply/BAT0
+[ -r "$B/capacity" ] || { echo '{"text": ""}'; exit 0; }
+cap=$(cat "$B/capacity")
+status=$(cat "$B/status")
+ac=0
+for s in /sys/class/power_supply/*/online; do
+    [ "$(cat "$s" 2>/dev/null)" = 1 ] && ac=1
+done
+[ "$cap" -ge 99 ] && cap=100
+# same five glyphs as waybar's battery module: empty, 1/4, 1/2, 3/4, full
+if   [ "$cap" -ge 88 ]; then icon=$(printf '\357\211\200')
+elif [ "$cap" -ge 63 ]; then icon=$(printf '\357\211\201')
+elif [ "$cap" -ge 38 ]; then icon=$(printf '\357\211\202')
+elif [ "$cap" -ge 13 ]; then icon=$(printf '\357\211\203')
+else                         icon=$(printf '\357\211\204')
+fi
+bolt=$(printf '\357\203\247')
+if [ "$status" = Charging ]; then
+    cls=charging; text="$cap%  $bolt $icon"
+elif [ "$ac" = 1 ]; then
+    cls=plugged; text="$cap%  $bolt $icon"
+elif [ "$cap" -le 15 ]; then
+    cls=critical; text="$cap%  $icon"
+elif [ "$cap" -le 30 ]; then
+    cls=warning; text="$cap%  $icon"
+else
+    cls=discharging; text="$cap%  $icon"
+fi
+printf '{"text": "%s", "class": "%s", "percentage": %s}\n' "$text" "$cls" "$cap"

@@ -1,0 +1,536 @@
+/* macshell — "Liquid Glass" styling.
+ * Real backdrop blur needs a compositor that supports it (SwayFX); here glass is
+ * approximated with translucent tint, a specular rim and inner highlights. */
+
+* {
+    font-family: "Inter", "SF Pro Text", sans-serif;
+    -gtk-icon-shadow: none;
+}
+
+.glass {
+    background-color: rgba(34, 34, 40, 0.90);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.05));
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    border-top-color: rgba(255, 255, 255, 0.42);
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10),
+                inset 0 -1px 2px rgba(0, 0, 0, 0.10),
+                0 10px 30px rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+}
+
+label { color: #ffffff; }
+
+/* ------------------------------------------------------------------ taskbar */
+
+.taskbar {
+    background-color: rgba(28, 28, 34, 0.90);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.0));
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    padding: 0 8px;
+}
+.tb-item {
+    padding: 4px 9px 1px 9px;
+    margin: 4px 0;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: none;
+    box-shadow: none;
+    transition: background-color 120ms ease;
+}
+.tb-item:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.06);
+}
+.tb-item:active { background-color: rgba(255, 255, 255, 0.05); }
+.tb-item.focused {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.10);
+    border-top-color: rgba(255, 255, 255, 0.18);
+}
+.tb-indicator {
+    min-height: 3px;
+    min-width: 0;
+    margin-top: 3px;
+    border-radius: 99px;
+    background-color: transparent;
+    transition: all 180ms ease;
+}
+.tb-indicator.running { min-width: 6px; background-color: rgba(255, 255, 255, 0.55); }
+.tb-indicator.focused { min-width: 16px; background-color: #4cc2ff; }
+.tb-indicator.launching { min-width: 6px; background-color: rgba(76, 194, 255, 0.6); }
+.tb-sep {
+    background-color: rgba(255, 255, 255, 0.16);
+    min-width: 1px;
+    margin: 0 6px;
+}
+.tb-visualizer { margin-left: 2px; }
+/* same dark "screen" as the visualizer's two displays */
+.tb-media {
+    margin-right: 6px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    background-color: rgba(0, 0, 0, 0.32);
+}
+.tb-media-info {
+    padding: 1px 6px 1px 2px;
+    border-radius: 5px;
+    transition: background-color 120ms ease;
+}
+.tb-media-info.hover { background-color: rgba(255, 255, 255, 0.12); }
+.tb-media-info.pressed { background-color: rgba(255, 255, 255, 0.06); }
+.tb-media-info.hover .tb-media-artist { color: rgba(255, 255, 255, 0.8); }
+.tb-media-title { font-size: 12px; font-weight: 600; color: #ffffff; }
+.tb-media-artist { font-size: 10.5px; color: rgba(255, 255, 255, 0.6); }
+.tb-media.paused .tb-media-title { color: rgba(255, 255, 255, 0.7); }
+.tb-media-btn {
+    padding: 5px;
+    min-width: 0;
+    min-height: 0;
+    border-radius: 99px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: #ffffff;
+}
+.tb-media-btn:hover { background-color: rgba(255, 255, 255, 0.16); }
+.tb-media-btn:active { background-color: rgba(255, 255, 255, 0.06); }
+
+tooltip, tooltip.background {
+    background-color: rgba(45, 45, 50, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 8px;
+    color: #ffffff;
+}
+tooltip label { padding: 2px 4px; font-size: 13px; }
+
+menu, .menu, .dock-menu {
+    background-color: rgba(38, 38, 44, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 5px;
+    color: #ffffff;
+}
+menu menuitem {
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    min-height: 18px;
+}
+menu menuitem:hover { background-color: #0a84ff; }
+menu separator { background-color: rgba(255, 255, 255, 0.12); margin: 4px 8px; min-height: 1px; }
+
+/* ------------------------------------------------------------------ spotlight */
+
+.spotlight-bar {
+    border-radius: 30px;
+    padding: 10px 18px;
+    min-height: 34px;
+}
+.spotlight-entry {
+    background: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    color: #ffffff;
+    caret-color: #ffffff;
+    font-size: 24px;
+    font-weight: 400;
+    padding: 0;
+    min-height: 34px;
+}
+.spotlight-entry selection { background-color: rgba(10, 132, 255, 0.6); }
+.spotlight-hint { color: rgba(255, 255, 255, 0.45); font-size: 12px; }
+
+.spotlight-chip {
+    border-radius: 99px;
+    min-width: 54px;
+    min-height: 54px;
+    padding: 0;
+}
+.spotlight-chip:hover { background-color: rgba(70, 70, 78, 0.65); }
+.spotlight-chip.active { background-color: rgba(10, 132, 255, 0.75); border-color: rgba(255, 255, 255, 0.35); }
+
+.spotlight-results {
+    border-radius: 24px;
+    padding: 8px;
+}
+.spotlight-results scrolledwindow, .spotlight-results viewport, .spotlight-results list {
+    background: none;
+    border: none;
+}
+.spotlight-section {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 8px 12px 3px 12px;
+}
+.spotlight-row {
+    padding: 6px 10px;
+    border-radius: 11px;
+    background: none;
+    outline: none;
+}
+.spotlight-row:selected, .spotlight-row:selected:focus {
+    background-color: rgba(10, 132, 255, 0.85);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0));
+}
+.spotlight-row:hover:not(:selected) { background-color: rgba(255, 255, 255, 0.08); }
+.spotlight-title { font-size: 14px; }
+.spotlight-title-big { font-size: 18px; font-weight: 600; }
+.spotlight-sub { color: rgba(255, 255, 255, 0.55); font-size: 12px; }
+.spotlight-row:selected .spotlight-sub { color: rgba(255, 255, 255, 0.85); }
+
+/* ------------------------------------------------------------------ launchpad */
+
+.launchpad-search {
+    border-radius: 99px;
+    padding: 3px 12px;
+}
+.launchpad-entry {
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: #ffffff;
+    font-size: 14px;
+    min-height: 22px;
+    padding: 0;
+}
+.launchpad-tile {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 8px;
+    border-radius: 18px;
+}
+.launchpad-tile:hover { background-color: rgba(255, 255, 255, 0.08); }
+.launchpad-tile:focus { background-color: rgba(255, 255, 255, 0.14); }
+.launchpad-tile label {
+    font-size: 13px;
+    font-weight: 500;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.launchpad-dot {
+    min-width: 8px;
+    min-height: 8px;
+    padding: 0;
+    border: none;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.35);
+    box-shadow: none;
+}
+.launchpad-dot.active { background-color: #ffffff; }
+
+/* ------------------------------------------------------------------ control center */
+
+.cc-panel {
+    background-color: rgba(34, 34, 40, 0.93);
+    border-radius: 26px;
+    padding: 12px;
+}
+.cc-tile {
+    border-radius: 20px;
+    padding: 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+.cc-small { padding: 9px 12px; }
+.cc-square { min-height: 46px; padding: 0; border-radius: 99px; }
+.cc-square:hover, .cc-net:hover { background-color: rgba(255, 255, 255, 0.16); }
+.cc-title { font-size: 13px; font-weight: 600; }
+.cc-sub { font-size: 11.5px; color: rgba(255, 255, 255, 0.6); }
+.cc-circle {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    border-radius: 99px;
+    border: none;
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.16);
+    box-shadow: none;
+    color: #ffffff;
+}
+.cc-circle.on { background-color: #0a84ff; }
+.cc-textbtn, .cc-slider-icon, .cc-media-btn, .cc-net {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    color: #ffffff;
+}
+.cc-media-btn { padding: 6px; border-radius: 99px; }
+.cc-media-btn:hover { background-color: rgba(255, 255, 255, 0.12); }
+.cc-net { padding: 6px 6px; border-radius: 8px; }
+
+.cc-scale trough {
+    min-height: 26px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.14);
+    border: none;
+}
+.cc-scale highlight {
+    border-radius: 99px;
+    background-color: #ffffff;
+    background-image: none;
+    border: none;
+}
+.cc-scale slider {
+    min-width: 26px;
+    min-height: 26px;
+    margin: -1px;
+    border-radius: 99px;
+    background-color: #ffffff;
+    background-image: none;
+    border: none;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* ------------------------------------------------------------------ apple menu / dialogs */
+
+.menu-panel {
+    border-radius: 12px;
+    padding: 5px;
+    background-color: rgba(36, 36, 42, 0.95);
+}
+.menu-item {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 3px 10px;
+    border-radius: 6px;
+    min-height: 20px;
+    color: #ffffff;
+    font-size: 13px;
+}
+.menu-item:hover { background-color: #0a84ff; }
+.menu-accel { color: rgba(255, 255, 255, 0.5); font-size: 13px; }
+.menu-item:hover .menu-accel { color: rgba(255, 255, 255, 0.85); }
+.menu-sep { min-height: 1px; background-color: rgba(255, 255, 255, 0.12); margin: 4px 10px; }
+
+.dialog-panel {
+    border-radius: 24px;
+    padding: 22px;
+    background-color: rgba(40, 40, 46, 0.94);
+}
+.dialog-hero { font-size: 26px; font-weight: 700; }
+.dialog-title { font-size: 14px; font-weight: 700; }
+.dialog-sub, .dialog-key { color: rgba(255, 255, 255, 0.6); font-size: 12px; }
+.dialog-list, .dialog-list row {
+    background-color: rgba(0, 0, 0, 0.18);
+    border-radius: 8px;
+    color: #ffffff;
+}
+.dialog-list row { padding: 4px 8px; background: none; }
+.dialog-list row:selected { background-color: #0a84ff; }
+.dialog-btn {
+    border-radius: 99px;
+    padding: 6px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    box-shadow: none;
+    font-weight: 500;
+}
+.dialog-btn:hover { background-color: rgba(255, 255, 255, 0.22); }
+.dialog-btn.default { background-color: #0a84ff; border-color: rgba(255, 255, 255, 0.25); }
+.dialog-btn.default:hover { background-color: #2a95ff; }
+
+.cc-seg {
+    padding: 5px 4px;
+    border-radius: 10px;
+    border: none;
+    background-color: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 500;
+}
+.cc-seg:hover { background-color: rgba(255, 255, 255, 0.16); }
+.cc-seg.active { background-color: #0a84ff; }
+
+/* ------------------------------------------------------------------ Ask Claude */
+
+.claude-panel { border-radius: 20px; padding: 14px; }
+.claude-title { font-size: 15px; font-weight: 700; color: #f2e6dc; }
+.claude-status { font-size: 12px; color: rgba(255, 255, 255, 0.55); margin-left: 6px; }
+.claude-icon-btn { padding: 4px; border-radius: 99px; border: none; background: none; box-shadow: none; }
+.claude-icon-btn:hover { background-color: rgba(255, 255, 255, 0.12); }
+.claude-empty { color: rgba(255, 255, 255, 0.5); font-size: 12.5px; }
+.claude-user {
+    background-color: rgba(10, 132, 255, 0.85);
+    border-radius: 14px;
+    padding: 7px 11px;
+    font-size: 13px;
+    margin-left: 60px;
+}
+.claude-step { color: rgba(255, 255, 255, 0.55); font-size: 12px; font-family: "JetBrains Mono", monospace; }
+.claude-answer { font-size: 13.5px; color: #ffffff; padding: 2px 2px; }
+.claude-error { color: #ff8a80; font-size: 13px; }
+.claude-card {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 10px 12px;
+}
+.claude-card-title { font-weight: 600; font-size: 13px; }
+.claude-code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 12px;
+    background-color: rgba(0, 0, 0, 0.35);
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+.claude-btn {
+    border-radius: 99px;
+    padding: 4px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    box-shadow: none;
+}
+.claude-btn:hover { background-color: rgba(255, 255, 255, 0.22); }
+.claude-btn.primary { background-color: #0a84ff; }
+.claude-input {
+    background-color: rgba(0, 0, 0, 0.30);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    padding: 2px 4px 2px 14px;
+}
+.claude-entry, .claude-entry-small {
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: #ffffff;
+    caret-color: #ffffff;
+    font-size: 13.5px;
+    min-height: 30px;
+    padding: 0;
+}
+.claude-entry-small {
+    font-size: 12.5px;
+    background-color: rgba(0, 0, 0, 0.25);
+    border-radius: 8px;
+    padding: 0 8px;
+    min-height: 26px;
+}
+
+/* ------------------------------------------------------------------ OSD (volume / brightness) */
+
+.osd .cc-tile { padding: 10px 12px; }
+
+/* ------------------------------------------------------------------ notifications */
+
+.nc-layout, .nc-panel scrolledwindow, .nc-panel viewport { background: none; border: none; box-shadow: none; }
+.nc-title { font-size: 15px; font-weight: 700; margin-left: 6px; }
+.nc-clear { padding: 3px 12px; border-radius: 99px; }
+.notif-card { padding: 10px 12px; border-radius: 18px; }
+.nc-empty { min-height: 36px; padding: 10px 12px; border-radius: 18px; margin-bottom: 8px; }
+.nc-panel { padding-bottom: 4px; }
+.notif-banner { padding: 10px 12px; border-radius: 20px; }
+.notif-banner { transition: background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out; }
+.notif-banner.hover {
+    background-color: rgba(50, 50, 58, 0.92);
+    border-color: rgba(255, 255, 255, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+.notif-time { font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+.notif-body { font-size: 12.5px; color: rgba(255, 255, 255, 0.82); }
+.notif-close {
+    min-width: 18px;
+    min-height: 18px;
+    padding: 0;
+    border-radius: 99px;
+    border: none;
+    box-shadow: none;
+    background-image: none;
+    background-color: rgba(255, 255, 255, 0.16);
+    transition: background-color 120ms ease-out;
+}
+.notif-close:hover { background-color: rgba(255, 255, 255, 0.30); }
+
+/* ------------------------------------------------------------------ battery & mixer */
+
+.bat-pct { font-size: 26px; font-weight: 700; }
+.bat-value { font-size: 13px; font-weight: 600; }
+.bat-legend { font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+.mixer-app { padding: 0; }
+.mixer-app-title { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.85); }
+
+/* ------------------------------------------------------------------ network & dictation */
+
+.nw-badge { min-width: 26px; min-height: 26px; border-radius: 99px; background-color: rgba(255, 255, 255, 0.14); }
+.nw-badge.on { background-color: #0a84ff; }
+.nw-name { font-size: 13px; font-weight: 500; }
+.nw-link { font-size: 12px; color: rgba(255, 255, 255, 0.7); padding: 4px 6px; }
+.nw-entry {
+    background-color: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    color: #ffffff;
+    min-height: 26px;
+    padding: 0 8px;
+}
+switch.nw-switch { border-radius: 99px; background-color: rgba(255, 255, 255, 0.18); border: none; background-image: none; }
+switch.nw-switch:checked { background-color: #0a84ff; }
+switch.nw-switch slider { background-color: #ffffff; background-image: none; border-radius: 99px; border: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.claude-voice { padding: 6px 10px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.07); }
+
+/* ------------------------------------------------------------------ motion & feedback */
+
+.cc-circle {
+    transition: background-color 180ms ease-out, box-shadow 220ms ease-out;
+}
+.cc-circle:hover { background-color: rgba(255, 255, 255, 0.26); }
+.cc-circle:active { background-color: rgba(255, 255, 255, 0.36); }
+.cc-circle.on { box-shadow: 0 2px 10px rgba(10, 132, 255, 0.45); }
+.cc-circle.on:hover { background-color: #2a95ff; }
+.cc-circle.on:active { background-color: #0070e0; }
+.cc-textbtn { transition: opacity 120ms ease-out; }
+.cc-textbtn:hover { opacity: 0.85; }
+.cc-textbtn:active { opacity: 0.6; }
+.cc-seg { transition: background-color 180ms ease-out, color 180ms ease-out; }
+.cc-seg:active { background-color: rgba(255, 255, 255, 0.24); }
+.cc-square, .cc-net, .cc-media-btn { transition: background-color 140ms ease-out; }
+.cc-square:active { background-color: rgba(255, 255, 255, 0.26); }
+.menu-item, .spotlight-row, .launchpad-tile, .dialog-btn, .claude-btn, .tb-item {
+    transition: background-color 110ms ease-out;
+}
+
+/* ------------------------------------------------------------------ hover shading + ripple */
+
+.cc-tile { transition: background-color 180ms ease-out, border-color 180ms ease-out, box-shadow 180ms ease-out; }
+.cc-tile.hover {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.24);
+    border-top-color: rgba(255, 255, 255, 0.36);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -8px 16px rgba(255, 255, 255, 0.03);
+}
+.cc-square.hover { background-color: rgba(255, 255, 255, 0.20); }
+.cc-circle.pulse { box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.0), 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.cc-circle.on.pulse { box-shadow: 0 0 0 7px rgba(10, 132, 255, 0.0), 0 0 0 3px rgba(10, 132, 255, 0.55); }
+.cc-scale highlight { background-image: linear-gradient(to right, #e8f1ff, #ffffff); }
+.cc-scale slider { transition: box-shadow 150ms ease-out; }
+.cc-scale slider:hover { box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(255, 255, 255, 0.10); }
+
+/* ------------------------------------------------------------------ Alt+Tab switcher */
+
+.switcher-panel { border-radius: 26px; padding: 14px 14px 10px 14px; background-color: rgba(40, 40, 46, 0.94); }
+.switcher-tile {
+    padding: 12px 12px 8px 12px;
+    border-radius: 16px;
+    min-width: 96px;
+    transition: background-color 90ms ease;
+}
+.switcher-tile.selected {
+    background-color: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.switcher-name { font-size: 12.5px; font-weight: 600; }
+.switcher-ws { font-size: 10.5px; color: rgba(255, 255, 255, 0.55); }
+.switcher-caption { font-size: 12px; color: rgba(255, 255, 255, 0.75); margin-top: 8px; }

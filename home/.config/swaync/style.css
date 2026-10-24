@@ -1,0 +1,3 @@
+/* swaync entry stylesheet: base look, then the plain-sway or SwayFX variant (mode.css -> solid.css|glass.css) */
+@import url("base.css");
+@import url("mode.css");

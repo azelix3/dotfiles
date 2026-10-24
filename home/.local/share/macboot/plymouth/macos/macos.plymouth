@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=macOS
+Description=Black screen, white logo and a thin progress bar
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/macos
+ScriptFile=/usr/share/plymouth/themes/macos/macos.script

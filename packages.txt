@@ -1,0 +1,47 @@
+# Debian 13 (trixie) packages for the rice. One per line or space separated; # starts a comment.
+
+# Compositor + desktop pieces
+sway swayidle swaylock waybar sway-notification-center wofi wlogout foot
+grim slurp wl-clipboard cliphist wlsunset brightnessctl playerctl libnotify-bin
+xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-user-dirs mate-polkit
+
+# macshell (Python GTK3 shell)
+python3 python3-gi python3-gi-cairo python3-cairo gir1.2-gtk-3.0
+gir1.2-gtklayershell-0.1 gir1.2-gtksessionlock-0.1 libgtk-session-lock0 python3-pam
+
+# Audio / Bluetooth / network / power
+pipewire-audio pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth
+pulseaudio-utils pavucontrol alsa-utils cava bluez
+network-manager network-manager-gnome
+power-profiles-daemon upower
+
+# Files
+thunar thunar-archive-plugin tumbler-plugins-extra ffmpegthumbnailer
+gvfs-backends gvfs-fuse file-roller udiskie
+
+# Apps
+firefox-esr loupe papers gnome-text-editor gnome-calculator gnome-disk-utility
+gnome-snapshot celluloid mpv ffmpeg flatpak
+
+# Fonts
+fonts-inter fonts-jetbrains-mono fonts-font-awesome
+fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji
+
+# System: fingerprint, printing, firmware, swap, boot
+fprintd libpam-fprintd accountsservice cups system-config-printer fwupd
+systemd-zram-generator libglib2.0-bin dconf-gsettings-backend plymouth plymouth-label
+
+# ThinkPad T14 Gen 3 AMD firmware (non-free-firmware)
+amd64-microcode firmware-amd-graphics firmware-atheros firmware-realtek firmware-sof-signed
+
+# Tools
+git curl wget ca-certificates build-essential
+
+# Building SwayFX (+ scenefx)
+meson ninja-build pkg-config scdoc wayland-protocols libwayland-dev libwlroots-0.18-dev
+libpcre2-dev libjson-c-dev libpango1.0-dev libcairo2-dev libgdk-pixbuf-2.0-dev libdrm-dev
+libgbm-dev libegl-dev libgles-dev libinput-dev libxkbcommon-dev libudev-dev libsystemd-dev
+libpixman-1-dev libevdev-dev libxcb1-dev libxcb-icccm4-dev
+
+# Building the WhiteSur GTK theme
+sassc libglib2.0-dev-bin libxml2-utils

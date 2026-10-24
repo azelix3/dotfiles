@@ -1,0 +1,12 @@
+{
+  "pinned": [
+    "thunar.desktop",
+    "zen.desktop",
+    "foot.desktop"
+  ],
+  "icon_size": 23,
+  "hidden_apps": [
+    "foot-server.desktop",
+    "footclient.desktop"
+  ]
+}
